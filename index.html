@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>NOVA WARFARE - FPS 3D Mobile</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+        body { overflow: hidden; background: #000; font-family: 'Segoe UI', Arial, sans-serif; color: white; touch-action: none; }
+        #hud { position: absolute; top: 12px; left: 15px; right: 15px; display: flex; justify-content: space-between; font-size: 16px; font-weight: bold; text-shadow: 0 2px 4px #000; pointer-events: none; z-index: 2; }
+        #viseur { position: absolute; top: 50%; left: 50%; width: 22px; height: 22px; transform: translate(-50%, -50%); pointer-events: none; z-index: 2; }
+        #viseur::before, #viseur::after { content: ""; position: absolute; background: #22c55e; }
+        #viseur::before { top: 10px; left: 0; width: 22px; height: 2px; }
+        #viseur::after { left: 10px; top: 0; width: 2px; height: 22px; }
+        #zone-move { position: absolute; bottom: 25px; left: 25px; width: 115px; height: 115px; border: 2px solid rgba(255,255,255,0.4); border-radius: 50%; background: rgba(255,255,255,0.1); z-index: 3; }
+        #stick { position: absolute; top: 37px; left: 37px; width: 40px; height: 40px; border-radius: 50%; background: rgba(250,204,21,0.85); }
+        #btn-tir { position: absolute; bottom: 30px; right: 25px; width: 82px; height: 82px; border-radius: 50%; background: rgba(239,68,68,0.88); border: 3px solid #fff; color: white; font-weight: bold; font-size: 15px; display: flex; align-items: center; justify-content: center; z-index: 3; }
+        #btn-tir:active { transform: scale(0.9); background: #dc2626; }
+        #btn-zoom { position: absolute; bottom: 125px; right: 35px; width: 60px; height: 60px; border-radius: 50%; background: rgba(30,41,59,0.85); border: 2px solid #94a3b8; color: white; font-weight: bold; font-size: 13px; display: flex; align-items: center; justify-content: center; z-index: 3; }
+        #zone-look { position: absolute; top: 0; right: 0; width: 55%; height: 100%; z-index: 1; }
+        #menu { position: absolute; inset: 0; background: rgba(9,13,22,0.93); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 20px; z-index: 10; }
+        h1 { font-size: 38px; color: #facc15; letter-spacing: 2px; text-shadow: 0 0 15px rgba(250,204,21,0.5); margin-bottom: 8px; }
+        p { color: #cbd5e1; max-width: 420px; font-size: 15px; }
+        button.start { background: linear-gradient(45deg, #dc2626, #f97316); color: white; border: none; padding: 15px 42px; font-size: 20px; font-weight: bold; border-radius: 8px; margin-top: 22px; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <div id="hud">
+        <div>🎖️ KILLS : <span id="kills">0</span></div>
+        <div>🔫 BALLES : <span id="ammo">30</span>/30</div>
+        <div>❤️ SANTÉ : <span id="hp">100</span>%</div>
+    </div>
+    <div id="viseur"></div>
+    <div id="zone-look"></div>
+    <div id="zone-move"><div id="stick"></div></div>
+    <div id="btn-zoom">VISER</div>
+    <div id="btn-tir">TIRER</div>
+
+    <div id="menu">
+        <h1>⚔️ NOVA WARFARE</h1>
+        <p id="msg">Créé par Elie • Joystick gauche : Bouger • Glisser à droite : Viser • Bouton rouge : Tirer</p>
+        <button class="start" onclick="lancer()">DÉPLOYER 🔫</button>
+    </div>
+
+    <script src="https://cloudflare.com"></script>
+    <script>
+        let scene, camera, renderer, arme, enJeu = false, kills = 0, hp = 100, ammo = 30, zoom = false;
+        let yaw = 0, pitch = 0, moveX = 0, moveZ = 0, ennemis = [];
+
+        function init3D() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x7dd3fc);
+            scene.fog = new THREE.Fog(0x7dd3fc, 12, 65);
+
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 100);
+            camera.position.set(0, 1.7, 0);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            document.body.appendChild(renderer.domElement);
+
+            const lum = new THREE.DirectionalLight(0xffffff, 1.1);
+            lum.position.set(12, 24, 10);
+            scene.add(lum, new THREE.AmbientLight(0x64748b));
+
+            const sol = new THREE.Mesh(new THREE.PlaneGeometry(90, 90), new THREE.MeshStandardMaterial({ color: 0x4d7c0f }));
+            sol.rotation.x = -Math.PI / 2;
+            scene.add(sol);
+
+            const matMur = new THREE.MeshStandardMaterial({ color: 0x78716c });
+            for (let i = 0; i < 20; i++) {
+                const bloc = new THREE.Mesh(new THREE.BoxGeometry(3, 2.6, 3), matMur);
+                bloc.position.set((Math.random() - 0.5) * 65, 1.3, (Math.random() - 0.5) * 65);
+                if (bloc.position.length() > 6) scene.add(bloc);
+            }
+
+            arme = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.15, 0.65), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+            arme.position.set(0.28, -0.24, -0.5);
+            camera.add(arme);
+            scene.add(camera);
+        }
+        init3D();
+
+        window.addEventListener("resize", () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        function sonTir() {
+            try {
+                const ac = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ac.createOscillator(), g = ac.createGain();
+                osc.type = "square"; osc.frequency.setValueAtTime(170, ac.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(30, ac.currentTime + 0.09);
+                g.gain.setValueAtTime(0.14, ac.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.09);
+                osc.connect(g); g.connect(ac.destination); osc.start(); osc.stop(ac.currentTime + 0.09);
+            } catch (e) {}
+        }
+
+        function apparaitreEnnemi() {
+            const grp = new THREE.Group();
+            const corps = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.4, 0.5), new THREE.MeshStandardMaterial({ color: 0xb91c1c }));
+            corps.position.y = 0.7;
+            const tete = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.45, 0.45), new THREE.MeshStandardMaterial({ color: 0xfca5a5 }));
+            tete.position.y = 1.65;
+            grp.add(corps, tete);
+            const a = Math.random() * Math.PI * 2, d = 18 + Math.random() * 16;
+            grp.position.set(camera.position.x + Math.cos(a) * d, 0, camera.position.z + Math.sin(a) * d);
+            grp.userData = { pv: 3 };
+            scene.add(grp);
+            ennemis.push(grp);
+        }
+
+        const zoneMove = document.getElementById("zone-move"), stick = document.getElementById("stick");
+        zoneMove.addEventListener("touchmove", e => {
+            e.preventDefault();
+            const r = zoneMove.getBoundingClientRect();
+            const dx = e.touches[0].clientX - (r.left + 57), dy = e.touches[0].clientY - (r.top + 57);
+            const dist = Math.min(38, Math.hypot(dx, dy)), ang = Math.atan2(dy, dx);
+            stick.style.transform = `translate(${Math.cos(ang)*dist}px, ${Math.sin(ang)*dist}px)`;
+            moveX = Math.cos(ang) * (dist / 38); moveZ = Math.sin(ang) * (dist / 38);
+        }, { passive: false });
+        zoneMove.addEventListener("touchend", () => { stick.style.transform = "translate(0,0)"; moveX = 0; moveZ = 0; });
+
+        let lx = null, ly = null;
+        const zoneLook = document.getElementById("zone-look");
+        zoneLook.addEventListener("touchstart", e => { lx = e.touches[0].clientX; ly = e.touches[0].clientY; });
+        zoneLook.addEventListener("touchmove", e => {
+            if (lx !== null) {
+                yaw -= (e.touches[0].clientX - lx) * 0.006;
+                pitch = Math.max(-1, Math.min(1, pitch - (e.touches[0].clientY - ly) * 0.005));
+                lx = e.touches[0].clientX; ly = e.touches[0].clientY;
+            }
+        });
+
+        document.getElementById("btn-zoom").addEventListener("touchstart", e => {
+            e.preventDefault();
+            zoom = !zoom;
+            camera.fov = zoom ? 45 : 75;
+            camera.updateProjectionMatrix();
+            arme.position.x = zoom ? 0 : 0.28;
+        });
+
+        document.getElementById("btn-tir").addEventListener("touchstart", e => { e.preventDefault(); tirer(); });
+        document.getElementById("btn-tir").addEventListener("mousedown", tirer);
+
+        function tirer() {
+            if (!enJeu || ammo <= 0) return;
+            ammo--;
+            document.getElementById("ammo").innerText = ammo;
+            if (ammo === 0) {
+                setTimeout(() => { ammo = 30; document.getElementById("ammo").innerText = ammo; }, 1200);
+            }
+            sonTir();
+            arme.position.z = -0.35;
+            setTimeout(() => arme.position.z = -0.5, 80);
+
+            const ray = new THREE.Raycaster();
+            ray.setFromCamera(new THREE.Vector2(0, 0), camera);
+            const hits = ray.intersectObjects(ennemis, true);
+            if (hits.length > 0) {
+                let cible = hits[0].object.parent;
+                cible.userData.pv--;
+                if (cible.userData.pv <= 0) {
+                    scene.remove(cible);
+                    ennemis = ennemis.filter(e => e !== cible);
+                    kills++;
+                    document.getElementById("kills").innerText = kills;
+                    apparaitreEnnemi();
+                }
+            }
+        }
+
+        function lancer() {
+            kills = 0; hp = 100; ammo = 30;
+            ennemis.forEach(e => scene.remove(e));
