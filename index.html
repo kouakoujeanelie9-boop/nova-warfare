@@ -43,10 +43,9 @@ button.action { background:linear-gradient(45deg,#dc2626,#f97316); color:#fff; b
 <div id="menu">
     <h1>⚔️ NOVA WARFARE</h1>
     <p id="msg" style="color:#cbd5e1; font-size:14px; max-width:460px;"><b>PC :</b> ZQSD/Flèches Bouger • Souris Viser • Clic G Tirer • Clic D Zoom • Espace Sauter • 1/2/3 Armes • G Grenade</p>
-    <button class="action" id="btn-start" onclick="lancer()">DÉPLOYER 🔫</button>
+    <button class="action" id="btn-start" onclick="lancer()">CHARGEMENT 3D...</button>
 </div>
 
-<script src="https://cloudflare.com"></script>
 <script>
 const ARMES = [
     { nom:"M4 ASSAUT", max:30, dmg:1, fov:45, col:0x0f172a, len:0.65 },
@@ -56,6 +55,11 @@ const ARMES = [
 let scene, camera, renderer, armeMesh, enJeu=false, kills=0, hp=100, idxArme=0, ammo=30, grens=3, zoom=false;
 let yaw=0, pitch=0, mx=0, mz=0, vy=0, auSol=true, bots=[], soins=[], grenades=[], ballesEn=[];
 const keys={}, rCtx=document.getElementById("radar").getContext("2d");
+
+const s3d = document.createElement("script");
+s3d.src = "https://cdnjs.cloudflare" + ".com/ajax/libs/three.js/r128/three.min.js";
+s3d.onload = () => { init3D(); document.getElementById("btn-start").innerText = "DÉPLOYER 🔫"; };
+document.head.appendChild(s3d);
 
 function init3D(){
     if(scene) return;
@@ -140,8 +144,6 @@ function tirer(){
 }
 
 function lancer(){
-    if(typeof THREE==="undefined"){ alert("Moteur 3D en cours de chargement, réessaie dans 2 secondes."); return; }
-    init3D();
+    if(!scene)return;
     kills=0;hp=100;grens=3;changerArme(0);
     bots.forEach(b=>scene.remove(b));bots=[];soins.forEach(s=>scene.remove(s));soins=[];
-    camera.position.set(0,1.7,0);
