@@ -3,11 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>NOVA WARFARE - FPS 3D Mobile</title>
+    <title>NOVA WARFARE - FPS 3D PC & Mobile</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-user-select: none; }
-        body { overflow: hidden; background: #000; font-family: 'Segoe UI', Arial, sans-serif; color: white; touch-action: none; }
-        #hud { position: absolute; top: 12px; left: 15px; right: 15px; display: flex; justify-content: space-between; font-size: 16px; font-weight: bold; text-shadow: 0 2px 4px #000; pointer-events: none; z-index: 2; }
+        body { overflow: hidden; background: #000; font-family: Arial, sans-serif; color: white; touch-action: none; }
+        #hud { position: absolute; top: 12px; left: 15px; right: 15px; display: flex; justify-content: space-between; font-size: 18px; font-weight: bold; text-shadow: 0 2px 4px #000; pointer-events: none; z-index: 2; }
         #viseur { position: absolute; top: 50%; left: 50%; width: 22px; height: 22px; transform: translate(-50%, -50%); pointer-events: none; z-index: 2; }
         #viseur::before, #viseur::after { content: ""; position: absolute; background: #22c55e; }
         #viseur::before { top: 10px; left: 0; width: 22px; height: 2px; }
@@ -15,16 +15,15 @@
         #zone-move { position: absolute; bottom: 25px; left: 25px; width: 115px; height: 115px; border: 2px solid rgba(255,255,255,0.4); border-radius: 50%; background: rgba(255,255,255,0.1); z-index: 3; }
         #stick { position: absolute; top: 37px; left: 37px; width: 40px; height: 40px; border-radius: 50%; background: rgba(250,204,21,0.85); }
         #btn-tir { position: absolute; bottom: 30px; right: 25px; width: 82px; height: 82px; border-radius: 50%; background: rgba(239,68,68,0.88); border: 3px solid #fff; color: white; font-weight: bold; font-size: 15px; display: flex; align-items: center; justify-content: center; z-index: 3; }
-        #btn-tir:active { transform: scale(0.9); background: #dc2626; }
         #btn-zoom { position: absolute; bottom: 125px; right: 35px; width: 60px; height: 60px; border-radius: 50%; background: rgba(30,41,59,0.85); border: 2px solid #94a3b8; color: white; font-weight: bold; font-size: 13px; display: flex; align-items: center; justify-content: center; z-index: 3; }
         #zone-look { position: absolute; top: 0; right: 0; width: 55%; height: 100%; z-index: 1; }
         #menu { position: absolute; inset: 0; background: rgba(9,13,22,0.93); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 20px; z-index: 10; }
-        h1 { font-size: 38px; color: #facc15; letter-spacing: 2px; text-shadow: 0 0 15px rgba(250,204,21,0.5); margin-bottom: 8px; }
-        p { color: #cbd5e1; max-width: 420px; font-size: 15px; }
-        button.start { background: linear-gradient(45deg, #dc2626, #f97316); color: white; border: none; padding: 15px 42px; font-size: 20px; font-weight: bold; border-radius: 8px; margin-top: 22px; cursor: pointer; }
+        h1 { font-size: 42px; color: #facc15; letter-spacing: 2px; margin-bottom: 10px; }
+        p { color: #cbd5e1; max-width: 480px; font-size: 16px; line-height: 1.5; }
+        button.start { background: linear-gradient(45deg, #dc2626, #f97316); color: white; border: none; padding: 15px 45px; font-size: 22px; font-weight: bold; border-radius: 8px; margin-top: 22px; cursor: pointer; }
     </style>
 </head>
-<body>
+<body oncontextmenu="return false;">
     <div id="hud">
         <div>🎖️ KILLS : <span id="kills">0</span></div>
         <div>🔫 BALLES : <span id="ammo">30</span>/30</div>
@@ -38,23 +37,22 @@
 
     <div id="menu">
         <h1>⚔️ NOVA WARFARE</h1>
-        <p id="msg">Créé par Elie • Joystick gauche : Bouger • Glisser à droite : Viser • Bouton rouge : Tirer</p>
+        <p id="msg"><b>PC :</b> ZQSD ou Flèches pour bouger • Souris pour viser • Clic gauche : Tirer • Clic droit : Zoom<br><b>Mobile :</b> Joystick gauche + Écran droit</p>
         <button class="start" onclick="lancer()">DÉPLOYER 🔫</button>
     </div>
 
-    <script src="https://cloudflare.com"></script>
+    <script src="https://unpkg.com"></script>
     <script>
         let scene, camera, renderer, arme, enJeu = false, kills = 0, hp = 100, ammo = 30, zoom = false;
         let yaw = 0, pitch = 0, moveX = 0, moveZ = 0, ennemis = [];
+        const touches = {};
 
         function init3D() {
             scene = new THREE.Scene();
             scene.background = new THREE.Color(0x7dd3fc);
             scene.fog = new THREE.Fog(0x7dd3fc, 12, 65);
-
             camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 100);
             camera.position.set(0, 1.7, 0);
-
             renderer = new THREE.WebGLRenderer({ antialias: true });
             renderer.setSize(window.innerWidth, window.innerHeight);
             document.body.appendChild(renderer.domElement);
@@ -112,6 +110,25 @@
             ennemis.push(grp);
         }
 
+        // Commandes Clavier & Souris PC
+        window.addEventListener("keydown", e => { touches[e.code] = true; });
+        window.addEventListener("keyup", e => { touches[e.code] = false; });
+        document.addEventListener("mousemove", e => {
+            if (enJeu && document.pointerLockElement === document.body) {
+                yaw -= e.movementX * 0.0025;
+                pitch = Math.max(-1.1, Math.min(1.1, pitch - e.movementY * 0.0025));
+            }
+        });
+        document.addEventListener("mousedown", e => {
+            if (!enJeu) return;
+            if (document.pointerLockElement !== document.body && e.target.tagName === "CANVAS") {
+                document.body.requestPointerLock();
+            }
+            if (e.button === 0) tirer();
+            if (e.button === 2) basculerZoom();
+        });
+
+        // Commandes Tactiles Mobile
         const zoneMove = document.getElementById("zone-move"), stick = document.getElementById("stick");
         zoneMove.addEventListener("touchmove", e => {
             e.preventDefault();
@@ -134,44 +151,16 @@
             }
         });
 
-        document.getElementById("btn-zoom").addEventListener("touchstart", e => {
-            e.preventDefault();
-            zoom = !zoom;
-            camera.fov = zoom ? 45 : 75;
-            camera.updateProjectionMatrix();
-            arme.position.x = zoom ? 0 : 0.28;
-        });
-
+        function basculerZoom() {
+            zoom = !zoom; camera.fov = zoom ? 45 : 75; camera.updateProjectionMatrix(); arme.position.x = zoom ? 0 : 0.28;
+        }
+        document.getElementById("btn-zoom").addEventListener("touchstart", e => { e.preventDefault(); basculerZoom(); });
         document.getElementById("btn-tir").addEventListener("touchstart", e => { e.preventDefault(); tirer(); });
-        document.getElementById("btn-tir").addEventListener("mousedown", tirer);
 
         function tirer() {
             if (!enJeu || ammo <= 0) return;
-            ammo--;
-            document.getElementById("ammo").innerText = ammo;
-            if (ammo === 0) {
-                setTimeout(() => { ammo = 30; document.getElementById("ammo").innerText = ammo; }, 1200);
-            }
-            sonTir();
-            arme.position.z = -0.35;
-            setTimeout(() => arme.position.z = -0.5, 80);
+            ammo--; document.getElementById("ammo").innerText = ammo;
+            if (ammo === 0) setTimeout(() => { ammo = 30; document.getElementById("ammo").innerText = ammo; }, 1200);
+            sonTir(); arme.position.z = -0.35; setTimeout(() => arme.position.z = -0.5, 80);
 
             const ray = new THREE.Raycaster();
-            ray.setFromCamera(new THREE.Vector2(0, 0), camera);
-            const hits = ray.intersectObjects(ennemis, true);
-            if (hits.length > 0) {
-                let cible = hits[0].object.parent;
-                cible.userData.pv--;
-                if (cible.userData.pv <= 0) {
-                    scene.remove(cible);
-                    ennemis = ennemis.filter(e => e !== cible);
-                    kills++;
-                    document.getElementById("kills").innerText = kills;
-                    apparaitreEnnemi();
-                }
-            }
-        }
-
-        function lancer() {
-            kills = 0; hp = 100; ammo = 30;
-            ennemis.forEach(e => scene.remove(e));
